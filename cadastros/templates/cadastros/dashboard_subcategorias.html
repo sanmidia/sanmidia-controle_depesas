@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Análise de Subcategorias</title>
+    <link href="{% static 'css/bootstrap.min.css' %}" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+    <div class="container py-5">
+        
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1 class="h3 text-info mb-0">🔍 Detalhamento por Subcategorias</h1>
+            <div>
+                <a href="/dashboard/" class="btn btn-outline-secondary btn-sm me-2">← Voltar ao Principal</a>
+                <a href="/admin/cadastros/despesa/add/" class="btn btn-success btn-sm">+ Nova Despesa</a>
+            </div>
+        </div>
+        
+        <form method="GET" class="card shadow-sm border-0 mb-4 p-3 bg-white">
+            <div class="row g-2 align-items-center">
+                <div class="col-auto">
+                    <label class="col-form-label fw-bold text-secondary">Período:</label>
+                </div>
+                <div class="col-auto">
+                    <input type="month" name="periodo" class="form-control" value="{{ periodo_atual|default:'' }}">
+                </div>
+
+                <div class="col-auto ms-3">
+                    <label class="col-form-label fw-bold text-secondary">Categoria Pai:</label>
+                </div>
+                <div class="col-auto">
+                    <select name="categoria" class="form-select">
+                        <option value="">Todas</option>
+                        {% for sigla, nome in opcoes_categorias %}
+                            <option value="{{ sigla }}" {% if categoria_atual == sigla %}selected{% endif %}>{{ nome }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-auto ms-2">
+                    <button type="submit" class="btn btn-info text-white">Filtrar</button>
+                </div>
+                
+                {% if periodo_atual or categoria_atual %}
+                    <div class="col-auto">
+                        <a href="/dashboard/subcategorias/" class="btn btn-outline-secondary">Limpar</a>
+                    </div>
+                {% endif %}
+            </div>
+        </form>
+
+        <div class="row">
+            <div class="col-md-8 mb-4">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-header bg-white fw-bold text-secondary">Comparativo de Gastos</div>
+                    <div class="card-body">
+                        <canvas id="graficoSub" style="width: 100%; height: 350px;"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4 mb-4">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-header bg-white fw-bold text-secondary">Ranking de Subcategorias</div>
+                    <ul class="list-group list-group-flush">
+                        {% for item in dados_sub %}
+                            <li class="list-group-item d-flex justify-content-between align-items-center">
+                                <div>
+                                    <span class="fw-semibold">{{ item.nome }}</span><br>
+                                    <small class="text-muted">{{ item.categoria_pai }}</small>
+                                </div>
+                                <span class="fw-bold text-danger">R$ {{ item.total|floatformat:"2g" }}</span>
+                            </li>
+                        {% empty %}
+                            <li class="list-group-item text-muted text-center py-4">Nenhuma subcategoria lançada neste filtro.</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        const labelsGrafico = {{ labels_grafico|safe }};
+        const valoresGrafico = {{ valores_grafico|safe }};
+        
+        if (valoresGrafico.length > 0) {
+            new Chart(document.getElementById('graficoSub'), {
+                type: 'bar', // Gráfico de Barras verticais
+                data: {
+                    labels: labelsGrafico,
+                    datasets: [{
+                        label: 'Total Gasto (R$)',
+                        data: valoresGrafico,
+                        backgroundColor: '#0dcaf0',
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+    </script>
+</body>
+</html>

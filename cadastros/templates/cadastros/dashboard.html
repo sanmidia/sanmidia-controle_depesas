@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard de Despesas</title>
+    <!-- CARREGA O BOOTSTRAP LOCAL -->
+    <link href="{% static 'css/bootstrap.min.css' %}" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+    <div class="container py-5">
+        
+        <!-- ================= CABEÇALHO ================= -->
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1 class="h3 text-primary mb-0 justify-content-between">📊 Dashboard de Despesas</h1>
+            <a href="/admin/cadastros/despesa/add/" class="btn btn-success btn-sm">+ Nova Despesa</a>
+            <a href="/dashboard/subcategorias/" class="btn btn-success btn-sm">Ver subcategorias</a>
+        </div>
+        
+        <!-- ================= FILTROS (MÊS E CATEGORIA) ================= -->
+        <form method="GET" class="card shadow-sm border-0 mb-4 p-3 bg-white">
+            <div class="row g-2 align-items-center">
+                
+                <!-- Filtro de Mês -->
+                <div class="col-auto">
+                    <label for="periodo" class="col-form-label fw-bold text-secondary">Período:</label>
+                </div>
+                <div class="col-auto">
+                    <input type="month" id="periodo" name="periodo" class="form-control" value="{{ periodo_atual|default:'' }}">
+                </div>
+
+                <!-- Filtro de Categoria -->
+                <div class="col-auto ms-3">
+                    <label for="categoria" class="col-form-label fw-bold text-secondary">Categoria:</label>
+                </div>
+                <div class="col-auto">
+                    <select name="categoria" id="categoria" class="form-select">
+                        <option value="">Todas</option>
+                        {% for sigla, nome in opcoes_categorias %}
+                            <option value="{{ sigla }}" {% if categoria_atual == sigla %}selected{% endif %}>{{ nome }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- Botões -->
+                <div class="col-auto ms-2">
+                    <button type="submit" class="btn btn-primary">Filtrar</button>
+                </div>
+                
+                {% if periodo_atual or categoria_atual %}
+                    <div class="col-auto">
+                        <a href="/dashboard/" class="btn btn-outline-secondary">Limpar Filtros</a>
+                    </div>
+                {% endif %}
+            </div>
+        </form>
+
+        <!-- ================= CARDS DE RESUMO (MÉTRICAS) ================= -->
+        <div class="row mb-4">
+            <!-- Total -->
+            <div class="col-md-4">
+                <div class="card shadow-sm border-0 bg-primary text-white">
+                    <div class="card-body">
+                        <h6 class="card-subtitle mb-2 opacity-75">Total Provisionado</h6>
+                        <h2 class="card-title fw-bold">R$ {{ total_geral|floatformat:"2g" }}</h2>
+                    </div>
+                </div>
+            </div>
+            <!-- Quantidade -->
+            <div class="col-md-4">
+                <div class="card shadow-sm border-0 bg-white">
+                    <div class="card-body">
+                        <h6 class="card-subtitle mb-2 text-muted">Qtd. de Lançamentos</h6>
+                        <h2 class="card-title fw-bold text-dark">{{ quantidade }}</h2>
+                    </div>
+                </div>
+            </div>
+            <!-- Período -->
+            <div class="col-md-4">
+                <div class="card shadow-sm border-0 bg-white">
+                    <div class="card-body">
+                        <h6 class="card-subtitle mb-2 text-muted">Período Selecionado</h6>
+                        <h2 class="card-title fw-bold text-dark">
+                            {% if mes_referencia %}
+                                {{ mes_referencia|date:"F/Y"|capfirst }}
+                            {% else %}
+                                Todo o Histórico
+                            {% endif %}
+                        </h2>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= BLOCO LADO A LADO (GRÁFICOS E LISTAS) ================= -->
+        <div class="row mb-4">
+            
+            <!-- CARD ESQUERDA: CATEGORIAS -->
+            <div class="col-md-6 mb-3 mb-md-0">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-header bg-white fw-bold text-secondary">📁 Gastos por Categoria</div>
+                    
+                    <!-- Tela do Gráfico (Canvas) -->
+                    <div class="card-body">
+                        <canvas id="graficoCategorias" style="max-height: 300px;"></canvas>
+                    </div>
+
+                    <!-- Lista Detalhada -->
+                    <ul class="list-group list-group-flush border-top">
+                        {% for item in dados_categorias %}
+                            <li class="list-group-item d-flex justify-content-between align-items-center">
+                                {{ item.nome }}
+                                <span class="fw-bold text-danger">R$ {{ item.total|floatformat:"2g" }}</span>
+                            </li>
+                        {% empty %}
+                            <li class="list-group-item text-muted text-center">Nenhum dado registrado</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+
+            <!-- CARD DIREITA: MEIOS DE PAGAMENTO -->
+            <div class="col-md-6">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-header bg-white fw-bold text-secondary">💳 Meios de Pagamento</div>
+                    
+                    <!-- Tela do Gráfico (Canvas) -->
+                    <div class="card-body">
+                        <canvas id="graficoPagamentos" style="max-height: 300px;"></canvas>
+                    </div>
+
+                    <!-- Lista Detalhada -->
+                    <ul class="list-group list-group-flush border-top">
+                        {% for item in dados_pagamentos %}
+                            <li class="list-group-item d-flex justify-content-between align-items-center">
+                                {{ item.nome }}
+                                <span class="fw-bold text-danger">R$ {{ item.total|floatformat:"2g" }}</span>
+                            </li>
+                        {% empty %}
+                            <li class="list-group-item text-muted text-center">Nenhum dado registrado</li>
+                        {% endfor %}
+                        
+                        <!-- Linha de Totalizador no Rodapé -->
+                        <li class="list-group-item d-flex justify-content-between align-items-center bg-light fw-bold">
+                            TOTAL GERAL
+                            <span class="text-primary fs-5">R$ {{ total_geral|floatformat:"2g" }}</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= TABELA DE DETALHES ================= -->
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Descrição</th>
+                                <th>Data Compra</th>
+                                <th>Vencimento</th>
+                                <th>Categoria</th>
+                                <th>Pagamento</th>
+                                <th class="text-end">Valor</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in despesas %}
+                                <tr>
+                                    <td class="fw-semibold">{{ item.descricao }}</td>
+                                    <td>{{ item.data|date:"d/m/Y" }}</td>
+                                    <td>
+                                        {% if item.data_vencimento %}
+                                            {{ item.data_vencimento|date:"d/m/Y" }}
+                                        {% else %}
+                                            -
+                                        {% endif %}
+                                    </td>
+                                    <td><span class="badge bg-secondary">{{ item.get_categoria_display }}</span></td>
+                                    <td><span class="badge bg-info text-dark">{{ item.get_meio_pagamento_display }}</span></td>
+                                    <td class="text-end fw-bold text-danger">R$ {{ item.valor|floatformat:"2g" }}</td>
+                                </tr>
+                            {% empty %}
+                                <tr><td colspan="6" class="text-center py-4 text-muted">Nenhuma despesa encontrada.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ================= SCRIPTS DOS GRÁFICOS (CHART.JS) ================= -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        // Recebe os dados do Django limpos (sem interferência no HTML)
+        const labelsCategorias = {{ labels_categorias|safe }};
+        const valoresCategorias = {{ valores_categorias|safe }};
+        
+        const labelsPagamentos = {{ labels_pagamentos|safe }};
+        const valoresPagamentos = {{ valores_pagamentos|safe }};
+
+        // Cores vibrantes para o visual do painel
+        const cores = [
+            '#0d6efd', '#198754', '#ffc107', '#dc3545', '#0dcaf0', 
+            '#6610f2', '#fd7e14', '#20c997', '#6c757d', '#e83e8c', '#adb5bd'
+        ];
+
+        // Só tenta desenhar o gráfico se houver dados cadastrados
+        if (valoresCategorias.length > 0) {
+            new Chart(document.getElementById('graficoCategorias'), {
+                type: 'doughnut', // Rosca
+                data: {
+                    labels: labelsCategorias,
+                    datasets: [{
+                        data: valoresCategorias,
+                        backgroundColor: cores,
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { position: 'right' } }
+                }
+            });
+        }
+
+        if (valoresPagamentos.length > 0) {
+            new Chart(document.getElementById('graficoPagamentos'), {
+                type: 'pie', // Torta
+                data: {
+                    labels: labelsPagamentos,
+                    datasets: [{
+                        data: valoresPagamentos,
+                        backgroundColor: cores,
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { position: 'right' } }
+                }
+            });
+        }
+    </script>
+</body>
+</html>

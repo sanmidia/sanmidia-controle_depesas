@@ -1,0 +1,16 @@
+# Ignorar arquivos do Python
+__pycache__/
+*.pyc
+
+# Ignorar ambiente virtual
+venv/
+env/
+
+# Ignorar Banco de Dados local
+db.sqlite3
+
+# Ignorar Cofre de Senhas
+.env
+
+# Ignorar pasta de arquivos estáticos gerada
+staticfiles/
